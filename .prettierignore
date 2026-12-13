@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+package-lock.json
+aw-srs.md
+antislop.md
+private/
+private-content-packs/
