@@ -1,11 +1,12 @@
 import type { CockpitStyle } from '../schemas/project';
 
 export const cockpitStyleLabels: Record<CockpitStyle, string> = {
-  conventional: 'Enclosed cabin',
-  bubble: 'Bubble canopy',
+  conventional: 'Conventional enclosed cabin',
+  bubble: 'Bubble canopy / fighter',
   open: 'Open cockpit (legacy)',
   'flight-deck': 'Integrated flight deck',
-  'open-recess': 'Open cockpit (recessed)',
+  'flight-deck-roof': 'Integrated flight deck / roof wrap',
+  'open-recess': 'Open cockpit / biplane',
 };
 
 export function cockpitDefaults(
@@ -16,7 +17,7 @@ export function cockpitDefaults(
   },
   style: CockpitStyle = 'conventional',
 ) {
-  const integrated = style === 'flight-deck';
+  const integrated = style === 'flight-deck' || style === 'flight-deck-roof';
 
   const broad = style === 'conventional' || integrated;
 

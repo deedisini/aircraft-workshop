@@ -39,6 +39,70 @@ export async function loadLastProject(): Promise<AircraftProject | null> {
   return last ? loadProject(last.value) : null;
 }
 
+export async function clearLastProjectId(): Promise<void> {
+  const operation = pending.then(() =>
+    db.transaction('rw', db.settings, async () => {
+      await db.settings.delete('lastProjectId');
+    }),
+  );
+  pending = operation.then(
+    () => undefined,
+    () => undefined,
+  );
+  await operation;
+}
+
+export async function deleteStoredProjects(ids: string[]): Promise<void> {
+  const uniqueIds = [...new Set(ids)];
+  if (!uniqueIds.length) return;
+  const operation = pending.then(() =>
+    db.transaction('rw', db.projects, db.settings, async () => {
+      await db.projects.bulkDelete(uniqueIds);
+      const last = await db.settings.get('lastProjectId');
+      if (last && uniqueIds.includes(last.value))
+        await db.settings.delete('lastProjectId');
+    }),
+  );
+  pending = operation.then(
+    () => undefined,
+    () => undefined,
+  );
+  await operation;
+}
+
+export async function renameStoredProjects(
+  updates: { id: string; name: string }[],
+): Promise<void> {
+  const normalized = updates.map(({ id, name }) => ({
+    id,
+    name: name.trim(),
+  }));
+  if (normalized.some(({ name }) => !name))
+    throw new Error('Project names cannot be empty.');
+  const operation = pending.then(() =>
+    db.transaction('rw', db.projects, async () => {
+      const now = new Date().toISOString();
+      for (const update of normalized) {
+        const existing = await db.projects.get(update.id);
+        if (!existing)
+          throw new Error('This local project could not be found.');
+        await db.projects.put(
+          parseProject({
+            ...existing,
+            name: update.name,
+            updatedAt: now,
+          }),
+        );
+      }
+    }),
+  );
+  pending = operation.then(
+    () => undefined,
+    () => undefined,
+  );
+  await operation;
+}
+
 export async function listProjects() {
   const rows = await db.projects.orderBy('updatedAt').reverse().toArray();
   const projects: AircraftProject[] = [];

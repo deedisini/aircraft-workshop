@@ -143,6 +143,29 @@ test('cockpit styles change geometry, preserve point edits and survive undo and 
   await expect(page.getByText(/Custom points are kept/)).toHaveCount(0);
 });
 
+test('surface cockpit styles allow anchored point editing and roof-wrap selection', async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true });
+  await button('Cockpit').click();
+  const style = page.getByLabel('Cockpit style', { exact: true });
+
+  await style.selectOption('flight-deck');
+  await expect(button('Edit points')).toBeEnabled();
+  await expect(button('Edit points in Top view')).toBeEnabled();
+  await button('Edit points').click();
+  await button('Point 3').press('ArrowUp');
+  await button('Done').click();
+
+  await style.selectOption('flight-deck-roof');
+  await expect(page.getByText(/wraps onto the fuselage roof/)).toBeVisible();
+  await expect(button('Edit points')).toBeEnabled();
+  await style.selectOption('open-recess');
+  await expect(button('Edit points')).toBeEnabled();
+  await expect(page.getByText(/anchored surface appearance/)).toBeVisible();
+});
+
 test('cockpits can be added, shaped, locked, saved, duplicated and removed', async ({
   page,
 }) => {
@@ -169,6 +192,10 @@ test('cockpits can be added, shaped, locked, saved, duplicated and removed', asy
   await button('Duplicate').click();
   await expect(button('Cockpit copy')).toBeVisible();
   await button('Delete selected assembly').click();
+  await page
+    .getByRole('alertdialog', { name: 'Delete selected assembly?' })
+    .getByRole('button', { name: 'Delete assembly', exact: true })
+    .click();
   await button('Undo').click();
   await expect(button('Cockpit copy')).toBeVisible();
   await page.getByLabel('Add a component').selectOption('cockpit');
@@ -316,37 +343,67 @@ test('point controls follow the outline, dimension fields, insertion, undo and r
   await setNumber(page, 'Height', '2.8');
   await button('Edit points').click();
   const controls = page.getByRole('dialog').getByRole('slider');
-  await expect(controls).toHaveCount(12);
+  await expect(controls).toHaveCount(18);
   await expect(slider('Point 1 X')).toBeDisabled();
   await button('Point 3').press('Shift+ArrowUp');
   await expect(slider('Point 3 Z')).toHaveValue('1.5');
   await slider('Point 3 Z').press('Shift+ArrowRight');
   await expect(page.locator('output')).toContainText('Z 1.60 m');
   await button('Add point').click();
-  await expect(controls).toHaveCount(14);
+  await expect(controls).toHaveCount(21);
   await setNumber(page, 'Point 4 Z', '2');
   await expect(page.locator('output')).toContainText('Z 2.00 m');
   await button('Remove point').click();
-  await expect(controls).toHaveCount(12);
+  await expect(controls).toHaveCount(18);
   await button('Undo').click();
-  await expect(controls).toHaveCount(14);
+  await expect(controls).toHaveCount(21);
   await button('Done').click();
   await expect(slider('Height')).toHaveValue('4');
   await setNumber(page, 'Height', '5');
   await page.locator('.point-properties summary').click();
   await expect(
     page.locator('.point-properties').getByRole('slider'),
-  ).toHaveCount(21);
+  ).toHaveCount(28);
   await expect(slider('Point 4 Z')).toHaveValue('2.5');
   await setNumber(page, 'Point 4 Y', '2');
   await expect(slider('Width')).toHaveValue('4');
   await save(page);
   await page.reload();
   await button('Edit points').click();
-  await expect(controls).toHaveCount(14);
+  await expect(controls).toHaveCount(21);
   await expect(slider('Point 4 Z')).toHaveValue('2.5');
   await button('Top · Width').click();
   await expect(slider('Point 4 Y')).toHaveValue('2');
+});
+
+test('fuselage upper and lower edges edit independently and stay synchronized', async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true });
+  await button('Edit points').click();
+  await expect(
+    page.getByRole('slider', {
+      name: 'Point 3 lower height slider',
+      exact: true,
+    }),
+  ).toHaveValue('1.4');
+  await button('Lower edge').click();
+  const lower = button('Lower Point 3');
+  await lower.press('Shift+ArrowDown');
+  await expect(
+    page.getByRole('slider', { name: 'Point 3 Z slider', exact: true }),
+  ).toHaveValue('1.4');
+  await expect(
+    page.getByRole('slider', {
+      name: 'Point 3 lower height slider',
+      exact: true,
+    }),
+  ).toHaveValue('1.5');
+  await button('Done').click();
+  await expect(
+    page.getByRole('slider', { name: 'Height slider', exact: true }),
+  ).toHaveValue('2.9');
 });
 
 test('grid snaps real drags, Alt bypasses, and the master switch keeps choices', async ({
@@ -497,23 +554,111 @@ test('template switching and reopening the current project preserve latest edits
   await setNumber(page, 'Length', '25');
   await page.getByRole('button', { name: 'Projects', exact: true }).click();
   await page
-    .getByRole('button', { name: /AW-18 Regional commuter.*CURRENT/ })
+    .getByRole('button', { name: /AW-18 Regional turboprop airliner.*CURRENT/ })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(
     page.getByRole('spinbutton', { name: 'Length', exact: true }),
   ).toHaveValue('25');
   await page.getByRole('button', { name: 'New aircraft', exact: true }).click();
-  await page.getByRole('button', { name: /AW-08 Light aircraft/ }).click();
+  await page
+    .getByRole('button', { name: /AW-08 Light sport aircraft/ })
+    .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(
     page.getByRole('spinbutton', { name: 'Length', exact: true }),
   ).toHaveValue('8.5');
   await page.getByRole('button', { name: 'Projects', exact: true }).click();
-  await page.getByRole('button', { name: /AW-18 Regional commuter/ }).click();
+  await page
+    .getByRole('button', { name: /AW-18 Regional turboprop airliner/ })
+    .click();
   await expect(
     page.getByRole('spinbutton', { name: 'Length', exact: true }),
   ).toHaveValue('25');
+});
+
+test('project library renames, sorts, batch deletes and warns before deletion', async ({
+  page,
+}) => {
+  await save(page);
+  await page.getByRole('button', { name: 'New aircraft', exact: true }).click();
+  await page
+    .getByRole('button', { name: /AW-08 Light sport aircraft/ })
+    .click();
+  await save(page);
+  await page.getByRole('button', { name: 'New aircraft', exact: true }).click();
+  await page
+    .getByRole('button', { name: /AW-38 Single-aisle jet airliner/ })
+    .click();
+  await save(page);
+
+  await page.getByRole('button', { name: 'Projects', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Project library' });
+  await expect(dialog.locator('.saved-project')).toHaveCount(3);
+
+  const sort = dialog.getByLabel('Sort projects', { exact: true });
+  await sort.selectOption('name');
+  await expect(sort).toHaveValue('name');
+  const names = await dialog
+    .locator('.saved-project-open strong')
+    .allTextContents();
+  expect(names).toEqual(
+    [...names].sort((a, b) =>
+      a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }),
+    ),
+  );
+
+  await dialog.getByRole('button', { name: 'Rename project' }).first().click();
+  const rename = dialog.locator('.saved-project-rename input');
+  await rename.fill('Renamed commuter');
+  await rename.press('Enter');
+  await expect(
+    dialog.getByText('Renamed commuter', { exact: true }),
+  ).toBeVisible();
+
+  const checkboxes = dialog.locator('.saved-project > input[type="checkbox"]');
+  await checkboxes.nth(0).check();
+  await checkboxes.nth(1).check();
+  await dialog.getByRole('button', { name: 'Rename selected' }).click();
+  await page.getByLabel('Name prefix', { exact: true }).fill('Batch');
+  await page
+    .getByRole('button', { name: 'Rename projects', exact: true })
+    .click();
+  await expect(dialog.getByText('Batch 1', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Batch 2', { exact: true })).toBeVisible();
+
+  await sort.selectOption('components');
+  await expect(sort).toHaveValue('components');
+  await dialog
+    .getByRole('button', { name: 'Delete selected', exact: true })
+    .click();
+  const batchWarning = page.getByRole('alertdialog');
+  await expect(batchWarning).toContainText('2 projects');
+  await batchWarning
+    .getByRole('button', { name: 'Cancel', exact: true })
+    .click();
+  await expect(dialog.locator('.saved-project')).toHaveCount(3);
+
+  await dialog
+    .getByRole('button', { name: 'Delete selected', exact: true })
+    .click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Delete projects', exact: true })
+    .click();
+  await expect(dialog.locator('.saved-project')).toHaveCount(1);
+
+  await dialog
+    .getByRole('button', { name: 'Delete project', exact: true })
+    .click();
+  const finalWarning = page.getByRole('alertdialog');
+  await expect(finalWarning).toContainText('active project');
+  await finalWarning
+    .getByRole('button', { name: 'Delete project', exact: true })
+    .click();
+  await expect(
+    dialog.getByText('No saved projects yet.', { exact: false }),
+  ).toBeVisible();
 });
 
 test('JSON backup restores geometry and invalid imports leave work intact', async ({
@@ -600,6 +745,12 @@ test('invalid numeric input is rejected and assembly visibility, locks and delet
     .getByRole('button', { name: 'Show Fuselage', exact: true })
     .click();
   await page.getByRole('button', { name: 'Delete selected assembly' }).click();
+  await expect(
+    page.getByRole('alertdialog', { name: 'Delete selected assembly?' }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Delete assembly', exact: true })
+    .click();
   await expect(page.locator('.component-row')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.locator('.component-row')).toHaveCount(5);

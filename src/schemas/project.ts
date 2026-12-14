@@ -155,6 +155,7 @@ export const cockpitStyles = [
   'bubble',
   'open',
   'flight-deck',
+  'flight-deck-roof',
   'open-recess',
 ] as const;
 export type CockpitStyle = (typeof cockpitStyles)[number];
@@ -180,9 +181,16 @@ const surfaceOutline = nodes(
 )
   .min(3)
   .max(maxPoints.wing);
-const bodyOutline = nodes(
-  z.tuple([z.number().min(-0.5).max(0.5), radius, radius]),
-)
+const bodyNode = z.strictObject({
+  point: z.tuple([z.number().min(-0.5).max(0.5), radius, radius]),
+  incoming: z.tuple([z.number().min(-0.5).max(0.5), radius, radius]).optional(),
+  outgoing: z.tuple([z.number().min(-0.5).max(0.5), radius, radius]).optional(),
+  // Optional lower-side radius keeps existing symmetric outlines valid while
+  // allowing a fuselage section's upper and lower edges to move independently.
+  lower: radius.optional(),
+});
+const bodyOutline = z
+  .array(bodyNode)
   .min(2)
   .max(maxPoints.fuselage)
   .refine(
@@ -200,7 +208,7 @@ const bodyOutline = nodes(
       }),
     'Keep fuselage stations and handles between their neighbors.',
   );
-export type OutlineNode = z.infer<typeof surfaceOutline>[number];
+export type OutlineNode = z.infer<typeof bodyNode>;
 const common = {
   id: z.uuid(),
   name: z.string().trim().min(1).max(80),
@@ -323,7 +331,7 @@ export function isBody(
 }
 
 export type SurfaceCockpit = Extract<AircraftComponent, { kind: 'cockpit' }> & {
-  style: 'flight-deck' | 'open-recess';
+  style: 'flight-deck' | 'flight-deck-roof' | 'open-recess';
 };
 
 export function isSurfaceCockpit(
@@ -331,7 +339,9 @@ export function isSurfaceCockpit(
 ): component is SurfaceCockpit {
   return (
     component.kind === 'cockpit' &&
-    (component.style === 'flight-deck' || component.style === 'open-recess')
+    (component.style === 'flight-deck' ||
+      component.style === 'flight-deck-roof' ||
+      component.style === 'open-recess')
   );
 }
 
@@ -345,7 +355,7 @@ export function parseProject(value: unknown): AircraftProject {
         (item) => item && typeof item === 'object' && item.kind === 'cockpit',
       )
     )
-      throw new Error('Invalid project: cockpits require schema 3.');
+      throw new Error('Invalid project: cockpits require schema 4.');
     if (value.schemaVersion === 1) {
       if (
         'components' in value &&

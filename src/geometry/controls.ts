@@ -1,7 +1,6 @@
 import {
   parameterSpecs,
   isBody,
-  isSurfaceCockpit,
   type AircraftComponent,
   type OutlineNode,
   type ParameterSpec,
@@ -10,6 +9,7 @@ import {
   localPoint,
   movePoint,
   outlineOf,
+  sampleBodyRings,
   sampleOutline,
   stationBounds,
 } from './outline';
@@ -153,13 +153,15 @@ function surfaceBinding(
 export function dimensionControls(c: AircraftComponent): Binding[] {
   const factors: Record<string, number> = {};
   const caps = c.outline && !isBody(c) ? ends(c) : null;
-  if (c.outline && !isSurfaceCockpit(c)) {
+  if (c.outline) {
     const points = sampleOutline(c);
     const maxY = Math.max(...points.map((p) => p[1]));
     const maxZ = Math.max(...points.map((p) => p[2]));
     if (isBody(c)) {
       factors.width = (2 * maxY) / c.parameters.width;
-      factors.height = (2 * maxZ) / c.parameters.height;
+      const rings = sampleBodyRings(c);
+      const minZ = Math.min(...rings.map(([, , , lower]) => lower));
+      factors.height = (maxZ - minZ) / c.parameters.height;
     } else if (c.kind === 'wing') {
       factors.span = factors.rise = (2 * maxY) / c.parameters.span;
     } else {

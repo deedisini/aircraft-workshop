@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AircraftComponent } from '../schemas/project';
+import {
+  isBody,
+  type AircraftComponent,
+  type ParameterSpec,
+} from '../schemas/project';
 import { outlineOf, type Plane } from '../geometry/outline';
 import { pointControls, setCoordinate } from '../geometry/controls';
 import { useEditor } from '../stores/editor';
@@ -70,6 +74,42 @@ export function PointSliders({
                 }
               />
             ))}
+          {isBody(component) && (
+            <NumberField
+              spec={
+                {
+                  key: 'lower-height',
+                  label: `Point ${index + 1} lower height`,
+                  min: 0,
+                  max: 1.5 * component.parameters.height,
+                  step: 0.01,
+                  default:
+                    ((nodes[index].lower ?? nodes[index].point[2]) *
+                      component.parameters.height) /
+                    2,
+                } satisfies ParameterSpec
+              }
+              value={
+                ((nodes[index].lower ?? nodes[index].point[2]) *
+                  component.parameters.height) /
+                2
+              }
+              metric
+              resettable={false}
+              disabled={component.locked}
+              onCommit={(amount) => {
+                const outline = nodes.slice();
+                outline[index] = {
+                  ...outline[index],
+                  lower: Math.max(
+                    0,
+                    Math.min(3, (2 * amount) / component.parameters.height),
+                  ),
+                };
+                update(component.id, { outline });
+              }}
+            />
+          )}
         </div>
       ))}
     </div>

@@ -237,6 +237,28 @@
 .outline-marker:hover::before {
   box-shadow: 0 0 0 2px #e9f3fb;
 }
+.outline-marker.axis-arrow {
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+  border-radius: 4px;
+  background: #152532;
+  border: 1px solid #9cc9eb;
+  color: #e4f3ff;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+}
+.outline-marker.axis-arrow::before {
+  content: none;
+}
+.outline-marker.axis-arrow.horizontal::after {
+  content: '↔';
+}
+.outline-marker.axis-arrow.vertical::after {
+  content: '↕';
+}
 .outline-marker:active {
   cursor: grabbing;
 }

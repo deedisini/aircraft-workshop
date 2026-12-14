@@ -7,6 +7,7 @@ import {
   localPoint,
   movePoint,
   outlineOf,
+  sampleBodyRings,
   sampleOutline,
   splitAfter,
 } from './outline';
@@ -116,6 +117,24 @@ describe('editable outlines', () => {
     c.outline = movePoint(c, 'side', 2, 'point', -30, 0);
     expect(() =>
       parseProject({ ...createProject(), components: [c] }),
+    ).not.toThrow();
+  });
+
+  it('keeps the upper edge stable while editing a fuselage lower edge', () => {
+    const c = createComponent('fuselage');
+    const before = sampleBodyRings(c);
+    const upper = outlineOf(c)[2].point[2];
+    const edited = movePoint(c, 'side', 2, 'point', 0, 0.8, 'lower');
+    expect(edited[2].point[2]).toBe(upper);
+    expect(edited[2].lower).toBeGreaterThan(edited[2].point[2]);
+    const after = sampleBodyRings({ ...c, outline: edited });
+    expect(after[2][2]).toBeCloseTo(before[2][2]);
+    expect(after[2][3]).toBeLessThan(before[2][3]);
+    expect(() =>
+      parseProject({
+        ...createProject(),
+        components: [{ ...c, outline: edited }],
+      }),
     ).not.toThrow();
   });
 

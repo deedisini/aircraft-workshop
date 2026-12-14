@@ -1,4 +1,4 @@
-import { sampleOutline } from './outline';
+import { sampleBodyRings, sampleOutline } from './outline';
 import { openCockpitGeometry } from './cockpit';
 import { isBody, isSurfaceCockpit } from '../schemas/project';
 
@@ -127,7 +127,7 @@ export function generateGeometry(project: AircraftProject): Mesh[] {
       faces.push(...open.faces);
       faceColors = open.faceColors;
     } else if (isBody(component)) {
-      const rings = outline;
+      const rings = sampleBodyRings(component);
       const cabinSection =
         component.kind === 'cockpit' && component.style === 'conventional'
           ? [
@@ -140,13 +140,14 @@ export function generateGeometry(project: AircraftProject): Mesh[] {
             ]
           : null;
       const segments = cabinSection?.length ?? 16;
-      for (const [x, widthRadius, heightRadius] of rings) {
+      for (const [x, widthRadius, upperRadius, lowerRadius] of rings) {
         for (let i = 0; i < segments; i++) {
           const theta = (i * Math.PI * 2) / segments;
+          const vertical = cabinSection?.[i][1] ?? Math.sin(theta);
           vertices.push([
             x,
             (cabinSection?.[i][0] ?? Math.cos(theta)) * widthRadius,
-            (cabinSection?.[i][1] ?? Math.sin(theta)) * heightRadius,
+            vertical * (vertical >= 0 ? upperRadius : -lowerRadius),
           ]);
         }
       }

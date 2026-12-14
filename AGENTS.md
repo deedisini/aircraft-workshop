@@ -22,7 +22,7 @@ The requirements source is `aw-srs.md`. Application development starts at 0.1.0;
 
 ## Aircraft anatomy and visual accuracy
 
-Before implementing or modifying an aircraft component, consult `docs/AIRCRAFT_ANATOMY.md`, including its instructions for coding agents.
+Before implementing or modifying an aircraft component, consult `references/Aircraft_Workshop_Aircraft_Anatomy_Codex.md`, including its instructions for coding agents.
 
 - Study appropriate real-world civilian aircraft references before simplifying their appearance.
 - Identify the characteristic silhouette, individual visible features, surface boundaries and relationships between components.

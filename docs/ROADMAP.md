@@ -1,10 +1,10 @@
-w# Development roadmap
+# Development roadmap
 
 ## 0.1.0 — first local editor
 
 - Documented geometry, coordinates, project schema, persistence, and catalog boundaries.
 - Four linked orthographic SVG views generated from one aircraft model.
-- Generic regional, light-aircraft, and swept-wing templates plus blank projects.
+- Generic templates across civil, research and military support aircraft classes plus blank projects.
 - Eight additional generic airframes covering high-wing training, utility, airliners, delta transport, sailplanes and military silhouettes.
 - Fuselage, cockpit canopy, paired wing/horizontal tail, and vertical-fin parameters. Every nonblank template includes an editable cockpit.
 - Parent-child assembly, naming, visibility, locks, duplication, and deletion.
@@ -19,11 +19,11 @@ This completes the defined 0.1 release boundary and the SRS's basic MVP acceptan
 
 ## Further 0.1 development
 
-The generic aircraft catalog and cockpit canopies are available. Nacelles and landing gear can follow as further 0.1 additions.
+The generic aircraft catalog and differentiated cockpit representations are available. Remaining 0.1 work should stay focused on corrections to the current editor and geometry rather than adding propulsion systems.
 
 ## Suggested next milestone — 0.2
 
-Consider SVG/PNG reference-sheet exports and reusable component libraries as larger workflow additions. Review this scope before starting the milestone.
+Begin civilian engine-installation appearance as a separate, conceptual component system: generic nacelles, pylons, cowlings, inlets, visible fan or propeller, spinner and exhaust. Keep the engine housing distinct from propulsion metadata, and do not imply engineering or performance validation. Reference-sheet exports and reusable component libraries remain later workflow additions.
 
 ## Subsequent 0.x releases
 

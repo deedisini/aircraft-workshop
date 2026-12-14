@@ -1,6 +1,6 @@
 # Assembly, workspace and point editor review
 
-Reviewed in Chromium on 2026-12-13 using the standalone antislop guide in During mode. This review covers the workspace, project library and their controls. It does not certify every browser or assistive technology.
+Reviewed in Chromium on 2026-12-14 using the standalone antislop guide in During mode. This review covers the workspace, project library and their controls. It does not certify every browser or assistive technology.
 
 ## Hard gates
 
@@ -17,7 +17,7 @@ Reviewed in Chromium on 2026-12-13 using the standalone antislop guide in During
 - R-32 PASS. Keyboard checks covered picking up, moving, cancelling, dropping, resizing, panning, saving and closing the dialog. Grips, dividers, drawings and form controls have visible focus styles.
 - R-33 PASS. Changes are in the TypeScript and CSS sources. No rewrite utility is part of the project.
 - R-34 PASS. The single graphite theme follows SRS section 4.1. Blueprint changes the drawing only.
-- R-35 PASS. The production build, lint, 45 unit tests and 24 Chromium tests passed. The additional browser walkthrough reported no console errors. Vite reported a bundle size advisory.
+- R-35 PASS. The production build, lint, 54 unit tests and 31 Chromium tests passed. The additional browser walkthrough reported no console errors. Vite reported a bundle size advisory.
 - R-36 PASS. The UI makes no performance, certification or customer claims.
 - R-37 PASS. The design read before implementation used SRS section 4.1 and the existing workspace design.
 - R-38 PASS. All template previews come from the geometry generator. Saved rows reflect real local projects.
@@ -79,7 +79,7 @@ The repeatable checks are in [organization.spec.ts](../tests/organization.spec.t
 
 ### Workspace controls
 
-All eleven airframes and the blank project remain in the library. Inspiration labels have been removed. Every airframe now includes a cockpit canopy; blank stays empty. The latest four additions opened their corresponding aircraft, accepted point edits and undo, then saved and reopened. The phone library scrolled to its final entries without horizontal overflow. Previews come from editable geometry. The library explains that engines and landing gear are still to come. Authoring decisions are recorded in [TEMPLATE_REFERENCES.md](TEMPLATE_REFERENCES.md).
+The rebuilt catalog contains fourteen generic aircraft classes and the blank project. Overlapping swept-wing and combat-jet placeholders were removed; new silhouettes include amphibious utility, canard research, blended-wing research, military trainer and military liaison classes. Every airframe template includes an editable cockpit; blank stays empty. The catalog remains editable geometry rather than embedded reference imagery. The additions compile and pass lint; browser-level review of the newly added previews remains to be performed. Research decisions and sources are recorded in [TEMPLATE_REFERENCES.md](TEMPLATE_REFERENCES.md).
 
 The camera and cockpit follow-up passed these checks:
 
@@ -87,18 +87,25 @@ The camera and cockpit follow-up passed these checks:
 - Camera transforms survived maximize/restore, sidebar hide/show and entering/leaving the point editor. Changing Top left Front unchanged. Fit reset the camera.
 - The new camera controls had no page overflow across nine widths from 320 to 1440 px. At 320, 390 and 600 px every camera button measured at least 44 by 44 px. Desktop and phone screenshots were inspected.
 - Cockpit dimensions and points were edited, saved and reloaded. Lock, duplicate, delete and undo behaved as expected. The Add menu created another editable cockpit attached to the fuselage. Unit checks verified one cockpit and finite deterministic geometry for every nonblank template; versions 1 and 2 migrated without extra components.
+- Fuselage side editing switched between Upper edge and Lower edge. Moving a lower station changed the lower-height slider and measured body height while leaving the upper Z slider unchanged; the asymmetric profile survived validation and reload.
 
 The cockpit-style follow-up passed these checks:
 
 - Cockpit style changed the visible geometry between the conventional cabin, bubble canopy and open rim/windscreen. Undo and redo restored the previous style and polygons. Keyboard arrow keys changed the native selector. Lock disabled it.
-- Custom points and their measured height survived style changes. The open style survived save/reload and duplication. Reset outline removed the custom points and restored the selected style's profile. All three styles retained matching point, dimension and mesh bounds after insertion, point movement and width resizing in unit tests.
-- Catalog checks verified conventional cabins on the civilian/transport templates and bubble canopies on the sailplane and twin-tail jet. Old schema 3 default and edited canopies migrated with exact geometry. Invalid style values and unsupported schemas were rejected.
-- The selector stayed inside the page across nine widths from 320 to 1440 px. Its height was 44 px through 900 px. Desktop and phone screenshots showed readable labels and descriptions; the browser walkthrough reported no page errors. Open wells are shallow conceptual geometry and can intersect the parent if placed too low; the UI explains that they do not cut into it.
+- Custom points and their measured height survived style changes. The open style survived save/reload and duplication. Reset outline removed the custom points and restored the selected style's profile. The six supported styles retained matching point, dimension and mesh bounds where their representation is editable; surface styles preserved the host bounds and kept custom outlines anchored and active.
+- Catalog checks verified conventional cabins on the general civilian/utility templates, integrated flight decks on both airliner templates, and bubble canopies on the sailplane and twin-tail jet. The surface patch tests confirmed compact framed panes, preserved host bounds and finite deterministic geometry; the recessed open cockpit retained its dark exterior well and body-colored coaming. Old schema 3 default and edited canopies migrated with exact geometry. Invalid style values and unsupported schemas were rejected.
+- The selector stayed inside the page across nine widths from 320 to 1440 px. Its height was 44 px through 900 px. Desktop and phone screenshots showed readable labels and descriptions; the browser walkthrough reported no page errors. Close-up local browser screenshots of the airliner top view showed compact framed panes without roof wrap, while the roof-wrap variant extended glazing onto the roof; the open-recess top view showed the distinct dark opening and short windscreen. Front, left-side and bottom views remained finite and attached to the fuselage. Surface details are shallow conceptual exterior geometry and do not cut into or model an interior; the UI explains that limitation.
+
+The project-library follow-up passed these checks:
+
+- Saved projects sorted deterministically by name, date and component amount. One project renamed inline; two selected projects received a numbered batch prefix.
+- Single and batch deletion opened an explicit warning before changing storage. Cancelling preserved all rows. Confirming a batch removed exactly the selected rows; deleting the active project opened the blank unsaved fallback when no saved rows remained.
+- Assembly deletion also opened a warning while preserving the existing undo path.
 
 | Control                             | Observed result                                                                                                                                                    |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Projects and New aircraft           | Opened the local list and template grid. The tabs switched views. Close and Escape dismissed the dialog.                                                           |
-| Template tiles                      | Regional commuter, light aircraft and swept-wing projects provided editable dimensions. Blank opened an empty assembly.                                            |
+| Template tiles                      | Distinct light, utility, transport, research and support-aircraft classes opened editable dimensions. Blank opened an empty assembly.                              |
 | Local project rows                  | Switching and reopening retained edits, including changes to the current project.                                                                                  |
 | Save, Ctrl+S and autosave           | Restored the saved edits on reopening. Simulated quota failure left the document open and export available.                                                        |
 | Duplicate project                   | Opened a separately named copy.                                                                                                                                    |

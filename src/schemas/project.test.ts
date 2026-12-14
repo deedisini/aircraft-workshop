@@ -20,7 +20,7 @@ describe('project validation and portability', () => {
       expect(upgraded.components).toEqual(legacy.components);
     }
     expect(() => parseProject({ ...project, schemaVersion: 2 })).toThrow(
-      'cockpits require schema 3',
+      'cockpits require schema 4',
     );
     expect(parseProject(JSON.parse(serializeProject(project)))).toEqual(
       project,

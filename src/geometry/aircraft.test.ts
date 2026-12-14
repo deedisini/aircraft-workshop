@@ -201,6 +201,16 @@ describe('shared aircraft geometry', () => {
 
       expect(Object.values(bodyMesh.faceOwners ?? {})).toContain(cockpit.id);
 
+      const cockpitFaceColors = Object.entries(bodyMesh.faceOwners ?? {})
+        .filter(([, owner]) => owner === cockpit.id)
+        .map(([index]) => bodyMesh.faceColors?.[Number(index)]);
+
+      expect(cockpitFaceColors).toContain(body.color);
+      expect(cockpitFaceColors).toContain(cockpit.color);
+      expect(
+        cockpitFaceColors.filter((color) => color === body.color).length,
+      ).toBeGreaterThan(8);
+
       const independentMesh = meshes.find((m) => m.id === cockpit.id)!;
 
       expect(independentMesh.vertices).toHaveLength(0);
@@ -251,6 +261,44 @@ describe('shared aircraft geometry', () => {
     ).toBe(false);
   });
 
+  it('separates non-roof and roof-wrap flight decks and follows cockpit point edits', () => {
+    const project = createProject('airliner');
+    const cockpit = project.components.find((c) => c.kind === 'cockpit');
+
+    if (!cockpit || cockpit.kind !== 'cockpit') {
+      throw new Error('Expected cockpit.');
+    }
+
+    const facesFor = () =>
+      projectFaces(generateGeometry(project), 'top').filter(
+        (face) => face.id === cockpit.id,
+      );
+
+    const sidePanes = facesFor();
+    cockpit.style = 'flight-deck-roof';
+    const roofPanes = facesFor();
+
+    expect(roofPanes).not.toEqual(sidePanes);
+    expect(new Set(roofPanes.map((face) => face.key))).not.toEqual(
+      new Set(sidePanes.map((face) => face.key)),
+    );
+
+    cockpit.style = 'flight-deck';
+    const beforeEdit = facesFor();
+    cockpit.outline = structuredClone(outlineOf(cockpit));
+    cockpit.outline[2].point[0] = -0.05;
+    cockpit.outline = setCoordinate(cockpit, 2, 'Y', 0.25);
+    cockpit.outline = setCoordinate(cockpit, 3, 'Y', 0.25);
+    const afterEdit = facesFor();
+
+    expect(afterEdit).not.toEqual(beforeEdit);
+    expect(
+      afterEdit.every((face) =>
+        face.points.every((point) => point.every(Number.isFinite)),
+      ),
+    ).toBe(true);
+  });
+
   it('updates integrated glazing when its parent fuselage changes dimensions', () => {
     const project = createProject('airliner');
 
@@ -287,6 +335,37 @@ describe('shared aircraft geometry', () => {
         expect(vertex.every(Number.isFinite)).toBe(true);
       }
     }
+  });
+
+  it('keeps a surface cockpit inside a tapered parent when moved toward the nose', () => {
+    const project = createProject('airliner');
+    const body = project.components.find((c) => c.kind === 'fuselage');
+    const cockpit = project.components.find((c) => c.kind === 'cockpit');
+
+    if (!body || body.kind !== 'fuselage') {
+      throw new Error('Expected fuselage.');
+    }
+
+    if (!cockpit || cockpit.kind !== 'cockpit') {
+      throw new Error('Expected cockpit.');
+    }
+
+    const expected = geometryBounds(
+      generateGeometry({
+        ...project,
+        components: [body],
+      }),
+    );
+
+    cockpit.position.x = -body.parameters.length / 2 + 0.4;
+    cockpit.parameters.width = 3;
+
+    const bodyMesh = generateGeometry(project).find((m) => m.id === body.id)!;
+    const actual = geometryBounds([bodyMesh]);
+
+    expect(actual.dimensions).toEqual(expected.dimensions);
+    expect(actual.min).toEqual(expected.min);
+    expect(actual.max).toEqual(expected.max);
   });
 
   it('maintains finite framing for unattached surface cockpits', () => {

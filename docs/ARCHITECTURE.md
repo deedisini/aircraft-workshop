@@ -6,7 +6,7 @@
 
 `stores/organization.ts` calculates branch moves for both the drag preview and the committed edit. The component array stores sibling order. Reparenting by drag subtracts the new parent's world position from the branch's world position. Children retain their offsets.
 
-`geometry/outline.ts` supplies default paths, point movement, subdivision and sampling. The point editor and mesh generator share its local coordinates. Only anchors and explicit handles are persisted. Selection, projection and pointer capture stay in the editor.
+`geometry/outline.ts` supplies default paths, point movement, subdivision and sampling. The point editor and mesh generator share its local coordinates. Anchors, optional lower fuselage radii and explicit handles are persisted; symmetric legacy body outlines simply omit the lower value. Selection, projection and pointer capture stay in the editor.
 
 `stores/layout.ts` validates local workspace preferences under `aircraft-workshop.layout.v1`. Layouts store percentages per group, with separate desktop layouts for each visible sidebar combination. Resizing bypasses aircraft history. Invalid settings fall back to defaults and storage failures show a notice.
 

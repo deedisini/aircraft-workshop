@@ -2,8 +2,10 @@ import type { AircraftComponent, OutlineNode } from '../schemas/project';
 import { isBody } from '../schemas/project';
 import type { Vec3, View } from './aircraft';
 
-export type Target = keyof OutlineNode;
+export type Target = 'point' | 'incoming' | 'outgoing';
 export type Plane = View;
+export type BodySide = 'upper' | 'lower';
+export type BodyRing = [x: number, width: number, upper: number, lower: number];
 const body: Vec3[] = [
   [-0.5, 0.02, 0.02],
   [-0.45, 0.5, 0.5],
@@ -72,6 +74,15 @@ export function localPoint(c: AircraftComponent, [u, v, w]: Vec3): Vec3 {
     : [x, 0, u * c.parameters.height];
 }
 
+export function bodyPoint(
+  c: AircraftComponent,
+  node: OutlineNode,
+  side: BodySide = 'upper',
+): Vec3 {
+  if (!isBody(c) || side === 'upper') return node.point;
+  return [node.point[0], node.point[1], -(node.lower ?? node.point[2])];
+}
+
 function mix(a: Vec3, b: Vec3, t = 0.5): Vec3 {
   return [
     a[0] + t * (b[0] - a[0]),
@@ -106,7 +117,12 @@ export function splitAfter(nodes: OutlineNode[], index: number) {
   const a = nodes[index],
     b = nodes[next];
   const result = nodes.slice();
-  let added: OutlineNode = { point: mix(a.point, b.point) };
+  let added: OutlineNode = {
+    point: mix(a.point, b.point),
+    ...(a.lower !== undefined || b.lower !== undefined
+      ? { lower: ((a.lower ?? a.point[2]) + (b.lower ?? b.point[2])) / 2 }
+      : {}),
+  };
   if (a.outgoing || b.incoming) {
     const { ab, cd, ...middle } = subdivide(segment(a, b), 0.5);
     result[index] = { ...a, outgoing: ab };
@@ -114,6 +130,55 @@ export function splitAfter(nodes: OutlineNode[], index: number) {
     added = middle;
   }
   result.splice(index + 1, 0, added);
+  return result;
+}
+
+const cubic = (a: number, b: number, c: number, d: number, t: number) => {
+  const ab = a + (b - a) * t;
+  const bc = b + (c - b) * t;
+  const cd = c + (d - c) * t;
+  const abc = ab + (bc - ab) * t;
+  const bcd = bc + (cd - bc) * t;
+  return abc + (bcd - abc) * t;
+};
+
+/** Sample body rings with independent upper/lower vertical radii. */
+export function sampleBodyRings(c: AircraftComponent): BodyRing[] {
+  if (!isBody(c)) return [];
+  const nodes = outlineOf(c);
+  const result: BodyRing[] = [];
+  nodes.forEach((node, i) => {
+    const point = localPoint(c, node.point);
+    result.push([
+      point[0],
+      point[1],
+      point[2],
+      -((node.lower ?? node.point[2]) * c.parameters.height) / 2,
+    ]);
+    const next = nodes[i + 1];
+    if (next && (node.outgoing || next.incoming)) {
+      const curve = segment(node, next);
+      const lowerStart = node.lower ?? node.point[2];
+      const lowerEnd = next.lower ?? next.point[2];
+      const lowerOutgoing =
+        node.outgoing?.[2] ?? lowerStart + (lowerEnd - lowerStart) / 3;
+      const lowerIncoming =
+        next.incoming?.[2] ?? lowerEnd + (lowerStart - lowerEnd) / 3;
+      for (let j = 1; j < 8; j++) {
+        const t = j / 8;
+        const pointAt = localPoint(c, subdivide(curve, t).point);
+        result.push([
+          pointAt[0],
+          pointAt[1],
+          pointAt[2],
+          -(
+            cubic(lowerStart, lowerOutgoing, lowerIncoming, lowerEnd, t) *
+            c.parameters.height
+          ) / 2,
+        ]);
+      }
+    }
+  });
   return result;
 }
 
@@ -155,6 +220,7 @@ export function movePoint(
   target: Target,
   dx: number,
   dy: number,
+  bodySide: BodySide = 'upper',
 ) {
   const nodes = outlineOf(c).slice();
   const node = { ...nodes[i] };
@@ -169,6 +235,7 @@ export function movePoint(
         : segment(node, next)[1];
   const [u, v, w] = start;
   let end: Vec3;
+  let lowerChanged = false;
   if (isBody(c)) {
     const { length, width, height } = c.parameters;
     const min = i === 0 ? -0.5 : prev.point[0];
@@ -196,6 +263,14 @@ export function movePoint(
         3,
       ),
     ];
+    const lowerEdit =
+      target === 'point' && plane === 'side' && bodySide === 'lower';
+    const currentLower = node.lower ?? node.point[2];
+    if (lowerEdit) {
+      node.lower = clamp(currentLower + (2 * dy) / height, 0, 3);
+      lowerChanged = node.lower !== currentLower;
+    }
+    if (lowerEdit) end = [station, v, w];
     // A station move can shorten the adjacent segments.
     if (target === 'point') {
       if (prev.outgoing && i > 0)
@@ -239,8 +314,25 @@ export function movePoint(
         ? [span, clamp(v + offset / rootChord, -4, 4), w]
         : [span, v, clamp(w + offset / tipChord, -4, 4)];
   }
-  if (end.every((value, axis) => value === start[axis])) return outlineOf(c);
-  node[target] = end;
+  if (
+    end.every((value, axis) => value === start[axis]) &&
+    !(
+      isBody(c) &&
+      plane === 'side' &&
+      bodySide === 'lower' &&
+      target === 'point' &&
+      lowerChanged
+    )
+  )
+    return outlineOf(c);
+  if (
+    isBody(c) &&
+    plane === 'side' &&
+    bodySide === 'lower' &&
+    target === 'point'
+  )
+    node.point = [end[0], node.point[1], node.point[2]];
+  else node[target] = end;
   if (target === 'point') {
     for (const key of ['incoming', 'outgoing'] as const) {
       const handle = node[key];

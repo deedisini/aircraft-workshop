@@ -7,7 +7,6 @@ import {
   isBody,
   type AircraftComponent,
   type OutlineNode,
-  isSurfaceCockpit,
 } from '../schemas/project';
 import { useEditor } from '../stores/editor';
 import {
@@ -35,12 +34,14 @@ import { SnapControls } from './SnapControls';
 import { snapLabels, toggleSnaps, useSnapping } from '../stores/snapping';
 import {
   localPoint,
+  bodyPoint,
   movePoint,
   outlineOf,
   segment,
   splitAfter,
   type Plane,
   type Target,
+  type BodySide,
 } from '../geometry/outline';
 
 function coordinate(n: number) {
@@ -59,10 +60,7 @@ export function OutlineEditor({
   return (
     <Dialog.Root key={component.locked ? 'locked' : 'editable'}>
       <Dialog.Trigger asChild>
-        <button
-          className="edit-points"
-          disabled={component.locked || isSurfaceCockpit(component)}
-        >
+        <button className="edit-points" disabled={component.locked}>
           <PenTool size={15} /> {triggerLabel ?? 'Edit points'}
         </button>
       </Dialog.Trigger>
@@ -129,6 +127,7 @@ export function PointTools({
   const [partPlane, setPartPlane] = useState<Plane>(
     c.kind === 'wing' ? 'top' : 'side',
   );
+  const [bodySide, setBodySide] = useState<BodySide>('upper');
   const [mode, setMode] = useState<'part' | View>(initialView ?? 'part');
   const plane = overlay?.view ?? (mode === 'part' ? partPlane : mode);
   const aircraft = !!overlay || mode !== 'part';
@@ -152,12 +151,25 @@ export function PointTools({
     plane,
   );
   const [selected, select] = useState(body ? 2 : 1);
+  const [selectedPoints, setSelectedPoints] = useState<number[]>([
+    body ? 2 : 1,
+  ]);
   const nodes = outlineOf(c);
   const last = nodes.length - 1;
   const active = Math.min(selected, last);
   const node = nodes[active];
   const next = nodes[(active + 1) % nodes.length];
-  const prev = nodes.at(active - 1)!;
+  const displayNode = (component: AircraftComponent, source: OutlineNode) => {
+    if (!body || plane !== 'side' || bodySide === 'upper') return source;
+    const mirror = (point?: Vec3) =>
+      point ? ([point[0], point[1], -point[2]] as Vec3) : undefined;
+    return {
+      ...source,
+      point: bodyPoint(component, source, 'lower'),
+      incoming: mirror(source.incoming),
+      outgoing: mirror(source.outgoing),
+    };
+  };
   const canSplit =
     nodes.length < maxPoints[c.kind] &&
     (!body || (active < last && next.point[0] - node.point[0] > 0.0002));
@@ -200,11 +212,28 @@ export function PointTools({
 
   // Keep a stable meter-to-pixel transform throughout pointer capture.
   const frame = drag?.start ?? c;
+  const frameNodes = outlineOf(frame).map((source) =>
+    displayNode(frame, source),
+  );
+  const displayNodes = nodes.map((source) => displayNode(c, source));
+  const group = selectedPoints
+    .filter((index) => index >= 0 && index < nodes.length)
+    .sort((a, b) => a - b);
+  const groupCenter: Vec3 =
+    group.length > 1
+      ? ([0, 1, 2].map(
+          (axis) =>
+            group.reduce(
+              (sum, index) => sum + displayNodes[index].point[axis],
+              0,
+            ) / group.length,
+        ) as Vec3)
+      : displayNodes[active].point;
   const parts =
     snapping.enabled && (snapping.anchors || snapping.edges)
       ? (drag?.parts ?? references(c, project.components, plane))
       : [];
-  const coords = outlineOf(frame).flatMap((n) =>
+  const coords = frameNodes.flatMap((n) =>
     [n.point, n.incoming, n.outgoing]
       .filter((p): p is Vec3 => !!p)
       .map((p) => projectPoint(localPoint(frame, p), plane)),
@@ -247,45 +276,67 @@ export function PointTools({
     const [a, b] = projectPoint(localPoint(c, p), plane);
     return [originX + a * scale, originY + b * scale];
   }
-  const path = nodes
+  const path = displayNodes
     .slice(0, body ? last : nodes.length)
     .map((n, i) => {
-      const [a, b, d, e] = segment(n, nodes[(i + 1) % nodes.length]).map(
+      const [a, b, d, e] = segment(n, displayNodes[(i + 1) % nodes.length]).map(
         screen,
       );
       return `${i === 0 ? 'M' + a : ''} C${b} ${d} ${e}`;
     })
     .join(' ');
-  const [ax, ay] = screen(node.point);
+  const [ax, ay] = screen(displayNodes[active].point);
   const handles: { type: Target; value: Vec3 }[] = [];
-  if (!body || active > 0)
-    handles.push({ type: 'incoming', value: segment(prev, node)[2] });
-  if (!body || active < last)
-    handles.push({ type: 'outgoing', value: segment(node, next)[1] });
-  function marker(index: number, target: Target, value: Vec3) {
-    const [left, top] = screen(value);
-    const label =
-      target === 'point'
-        ? `Point ${index + 1}`
+  if (bodySide === 'upper' || !body) {
+    if (!body || active > 0)
+      handles.push({
+        type: 'incoming',
+        value: segment(displayNodes.at(active - 1)!, displayNodes[active])[2],
+      });
+    if (!body || active < last)
+      handles.push({
+        type: 'outgoing',
+        value: segment(
+          displayNodes[active],
+          displayNodes[(active + 1) % nodes.length],
+        )[1],
+      });
+  }
+  function marker(
+    index: number,
+    target: Target,
+    value: Vec3,
+    axis?: 'horizontal' | 'vertical',
+    groupIndices?: number[],
+  ) {
+    const [pointLeft, pointTop] = screen(value);
+    const left = pointLeft + (axis === 'horizontal' ? 34 : 0);
+    const top = pointTop + (axis === 'vertical' ? -34 : 0);
+    const label = axis
+      ? `Move ${groupIndices && groupIndices.length > 1 ? `${groupIndices.length} selected points` : `point ${index + 1}`} along ${axis} axis`
+      : target === 'point'
+        ? `${body && bodySide === 'lower' ? 'Lower ' : ''}Point ${index + 1}`
         : target === 'incoming'
           ? 'Incoming handle'
           : 'Outgoing handle';
     return (
       <button
-        key={target + index}
-        className="outline-marker"
+        key={`${target}${index}${axis ?? ''}`}
+        className={`outline-marker${axis ? ` axis-arrow ${axis}` : ''}`}
         data-target={target}
         aria-label={label}
         title={label}
-        aria-pressed={target === 'point' ? active === index : undefined}
+        aria-pressed={
+          target === 'point' && !axis ? group.includes(index) : undefined
+        }
         style={{ left, top }}
-        onClick={() => select(index)}
         onPointerDown={(event) => {
           if (!event.isPrimary || event.button !== 0 || drag) return;
           event.stopPropagation();
           event.currentTarget.focus({ preventScroll: true });
           event.currentTarget.setPointerCapture(event.pointerId);
           select(index);
+          if (!event.shiftKey && !axis) setSelectedPoints([index]);
           beginGesture();
           setDrag({
             id: event.pointerId,
@@ -294,10 +345,24 @@ export function PointTools({
             index,
             target,
             start: c,
-            origin: projected(c, plane, value),
-            points: nodes.map((n) => projected(c, plane, n.point)),
+            origin: projected(
+              c,
+              plane,
+              axis && groupIndices?.length ? groupCenter : value,
+            ),
+            points: displayNodes.map((n) => projected(c, plane, n.point)),
             parts,
           });
+        }}
+        onClick={(event) => {
+          select(index);
+          if (event.shiftKey) {
+            setSelectedPoints((current) =>
+              current.includes(index)
+                ? current.filter((item) => item !== index)
+                : [...current, index],
+            );
+          } else if (!axis) setSelectedPoints([index]);
         }}
         onPointerMove={(event) => {
           if (
@@ -314,7 +379,10 @@ export function PointTools({
             return;
           }
           const [a, b] = drag.origin;
-          const cursor: XY = [a + dx / scale, b + dy / scale];
+          const cursor: XY = [
+            a + (axis === 'vertical' ? 0 : dx / scale),
+            b + (axis === 'horizontal' ? 0 : dy / scale),
+          ];
           const hit = event.altKey
             ? null
             : snapPosition(
@@ -328,21 +396,45 @@ export function PointTools({
                 drag.parts,
               );
           const [u, v] = hit?.point ?? cursor;
-          const outline = movePoint(
-            drag.start,
-            plane,
-            drag.index,
-            drag.target,
-            u - a,
-            v - b,
+          const snapped: XY = [
+            axis === 'vertical' ? a : u,
+            axis === 'horizontal' ? b : v,
+          ];
+          let outline = outlineOf(drag.start);
+          for (const pointIndex of groupIndices?.length
+            ? groupIndices
+            : [drag.index]) {
+            outline = movePoint(
+              { ...drag.start, outline },
+              plane,
+              pointIndex,
+              drag.target,
+              snapped[0] - a,
+              snapped[1] - b,
+              bodySide,
+            );
+          }
+          const movedIndices = groupIndices?.length
+            ? groupIndices
+            : [drag.index];
+          const actualPoints = movedIndices.map((pointIndex) =>
+            projected(
+              drag.start,
+              plane,
+              displayNode(drag.start, outline[pointIndex])[drag.target]!,
+            ),
           );
-          const actual = projected(
-            drag.start,
-            plane,
-            outline[drag.index][drag.target]!,
-          );
+          const actual: XY = [
+            actualPoints.reduce((sum, point) => sum + point[0], 0) /
+              actualPoints.length,
+            actualPoints.reduce((sum, point) => sum + point[1], 0) /
+              actualPoints.length,
+          ];
           setSnap(
-            hit && Math.hypot(actual[0] - u, actual[1] - v) < 1e-7 ? hit : null,
+            hit &&
+              Math.hypot(actual[0] - snapped[0], actual[1] - snapped[1]) < 1e-7
+              ? hit
+              : null,
           );
           commit(outline);
         }}
@@ -354,15 +446,15 @@ export function PointTools({
         onKeyDown={(event) => {
           const step = event.shiftKey ? 0.1 : 0.01;
           const dx =
-            event.key === 'ArrowLeft'
+            axis !== 'vertical' && event.key === 'ArrowLeft'
               ? -step
-              : event.key === 'ArrowRight'
+              : axis !== 'vertical' && event.key === 'ArrowRight'
                 ? step
                 : 0;
           const dy =
-            event.key === 'ArrowUp'
+            axis !== 'horizontal' && event.key === 'ArrowUp'
               ? -step
-              : event.key === 'ArrowDown'
+              : axis !== 'horizontal' && event.key === 'ArrowDown'
                 ? step
                 : 0;
           if (!(dx || dy)) return;
@@ -370,7 +462,9 @@ export function PointTools({
           event.stopPropagation();
           select(index);
           beginGesture();
-          commit(movePoint(c, plane, index, target, dx, dy));
+          select(index);
+          setSelectedPoints([index]);
+          commit(movePoint(c, plane, index, target, dx, dy, bodySide));
         }}
         onKeyUp={endGesture}
         onBlur={endGesture}
@@ -422,8 +516,9 @@ export function PointTools({
           </div>
           <Dialog.Description>
             Drag circles to move points and squares to bend curves. Arrows move
-            0.01 m, Shift + arrows 0.1 m. S toggles snapping. Hold Alt to
-            bypass.
+            the selected point or group along one axis. Shift-click points to
+            build a group. Keyboard arrows move 0.01 m, Shift + arrows 0.1 m. S
+            toggles snapping; hold Alt to bypass it while dragging.
           </Dialog.Description>
           <label className="field-label" htmlFor="point-editing-view">
             Editing view
@@ -448,13 +543,15 @@ export function PointTools({
             <p className="subtle-note">
               {body && plane === 'front'
                 ? 'Front station controls edit half-width and half-height. Use the point picker where stations overlap.'
-                : c.kind === 'wing' && plane === 'side'
-                  ? 'This view edits fore/aft coordinates. Use Top or Bottom for span; Tip rise controls the wing slope.'
-                  : c.kind === 'wing' && plane === 'front'
-                    ? 'Points follow the wing’s span and rise. Fore/aft coordinates stay fixed. Use the point picker for overlapping points.'
-                    : c.kind === 'fin' && plane !== 'side'
-                      ? 'Edge-on outline: Front edits height; Top and Bottom edit fore/aft. Thickness controls width.'
-                      : 'Edit the selected part in aircraft context. Parent offsets are included.'}
+                : body && plane === 'side'
+                  ? 'Choose the upper or lower fuselage edge, then drag stations vertically to shape each side independently.'
+                  : c.kind === 'wing' && plane === 'side'
+                    ? 'This view edits fore/aft coordinates. Use Top or Bottom for span; Tip rise controls the wing slope.'
+                    : c.kind === 'wing' && plane === 'front'
+                      ? 'Points follow the wing’s span and rise. Fore/aft coordinates stay fixed. Use the point picker for overlapping points.'
+                      : c.kind === 'fin' && plane !== 'side'
+                        ? 'Edge-on outline: Front edits height; Top and Bottom edit fore/aft. Thickness controls width.'
+                        : 'Edit the selected part in aircraft context. Parent offsets are included.'}
             </p>
           )}
           <div className="point-toolbar">
@@ -474,10 +571,30 @@ export function PointTools({
                 </button>
               </>
             )}
+            {body && plane === 'side' && (
+              <>
+                <button
+                  aria-pressed={bodySide === 'upper'}
+                  onClick={() => setBodySide('upper')}
+                >
+                  Upper edge
+                </button>
+                <button
+                  aria-pressed={bodySide === 'lower'}
+                  onClick={() => setBodySide('lower')}
+                >
+                  Lower edge
+                </button>
+              </>
+            )}
             <select
               aria-label="Selected point"
               value={active}
-              onChange={(e) => select(Number(e.target.value))}
+              onChange={(e) => {
+                const index = Number(e.target.value);
+                select(index);
+                setSelectedPoints([index]);
+              }}
             >
               {nodes.map((_, i) => (
                 <option key={i} value={i}>
@@ -491,6 +608,7 @@ export function PointTools({
               onClick={() => {
                 commit(splitAfter(nodes, active));
                 select(active + 1);
+                setSelectedPoints([active + 1]);
               }}
             >
               <Plus size={15} />
@@ -501,6 +619,7 @@ export function PointTools({
               onClick={() => {
                 commit(nodes.filter((_, i) => active !== i));
                 select(Math.min(active, last - 1));
+                setSelectedPoints([Math.min(active, last - 1)]);
               }}
             >
               <Minus size={15} />
@@ -523,6 +642,22 @@ export function PointTools({
       {overlay?.controlsTarget &&
         createPortal(
           <div className="viewport-point-controls">
+            {body && plane === 'side' && (
+              <>
+                <button
+                  aria-pressed={bodySide === 'upper'}
+                  onClick={() => setBodySide('upper')}
+                >
+                  Upper edge
+                </button>
+                <button
+                  aria-pressed={bodySide === 'lower'}
+                  onClick={() => setBodySide('lower')}
+                >
+                  Lower edge
+                </button>
+              </>
+            )}
             <select
               aria-label={`Selected point in ${viewLabels[plane]} view`}
               value={active}
@@ -680,8 +815,12 @@ export function PointTools({
               </g>
             )}
           </svg>
-          {nodes.map((n, i) => i !== active && marker(i, 'point', n.point))}
-          {marker(active, 'point', node.point)}
+          {displayNodes.map(
+            (n, i) => i !== active && marker(i, 'point', n.point),
+          )}
+          {marker(active, 'point', displayNodes[active].point)}
+          {marker(active, 'point', groupCenter, 'horizontal', group)}
+          {marker(active, 'point', groupCenter, 'vertical', group)}
           {snapping.enabled && snapping.grid && gridStride > 1 && (
             <span className="grid-scale">
               Grid lines every{' '}

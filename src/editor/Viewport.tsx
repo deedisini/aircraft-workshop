@@ -22,7 +22,6 @@ import {
 } from '../geometry/aircraft';
 import { useEditor } from '../stores/editor';
 import { PointTools } from './OutlineEditor';
-import { isSurfaceCockpit } from '../schemas/project';
 
 export function Viewport({
   view,
@@ -59,7 +58,6 @@ export function Viewport({
   const canEdit =
     component !== undefined &&
     !component.locked &&
-    !isSurfaceCockpit(component) &&
     isVisible(component, project.components);
   const cameras = useCameras();
   const camera =

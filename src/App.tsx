@@ -43,7 +43,15 @@ import {
   type View,
 } from './geometry/aircraft';
 import { cloneProject } from './schemas/project';
-import { loadLastProject, loadProject, saveProject } from './storage/projects';
+import {
+  clearLastProjectId,
+  deleteStoredProjects,
+  listProjects,
+  loadLastProject,
+  loadProject,
+  renameStoredProjects,
+  saveProject,
+} from './storage/projects';
 import { useEditor } from './stores/editor';
 
 async function persistCurrent() {
@@ -204,6 +212,61 @@ export default function App() {
       setZoom(1);
       setNotice({
         text: projectId ? 'Local project opened.' : 'New aircraft ready.',
+      });
+    });
+
+  const renameProjects = (updates: { id: string; name: string }[]) =>
+    run(async () => {
+      const normalized = updates.map(({ id, name }) => ({
+        id,
+        name: name.trim(),
+      }));
+      if (normalized.some(({ name }) => !name))
+        throw new Error('Project names cannot be empty.');
+      await persistCurrent();
+      const current = useEditor.getState().project;
+      const currentUpdate = normalized.find(({ id }) => id === current.id);
+      await renameStoredProjects(
+        normalized.filter(({ id }) => id !== current.id),
+      );
+      if (currentUpdate) {
+        useEditor.getState().renameProject(currentUpdate.name);
+        await persistCurrent();
+      }
+      setNotice({
+        text:
+          normalized.length === 1
+            ? 'Project renamed.'
+            : `${normalized.length} projects renamed.`,
+      });
+    });
+
+  const deleteProjects = (ids: string[]) =>
+    run(async () => {
+      const uniqueIds = [...new Set(ids)];
+      if (!uniqueIds.length) return;
+      await persistCurrent();
+      const current = useEditor.getState().project;
+      await deleteStoredProjects(uniqueIds);
+      if (uniqueIds.includes(current.id)) {
+        const remaining = (await listProjects()).projects;
+        const next = remaining[0];
+        if (next) {
+          await saveProject(next);
+          useEditor.getState().replace(next);
+        } else {
+          await clearLastProjectId();
+          useEditor.getState().replace(createProject('blank'), true);
+        }
+        setMaximized(null);
+        setZoom(1);
+        setFitKey((key) => key + 1);
+      }
+      setNotice({
+        text:
+          uniqueIds.length === 1
+            ? 'Project deleted from this device.'
+            : `${uniqueIds.length} projects deleted from this device.`,
       });
     });
 
@@ -558,6 +621,8 @@ export default function App() {
           onClose={() => setLibrary(null)}
           onCreate={(id) => void switchProject(id)}
           onOpen={(id) => void switchProject(undefined, id)}
+          onDelete={deleteProjects}
+          onRename={renameProjects}
         />
       )}
     </div>

@@ -11,6 +11,7 @@ import {
 import { useEditor, subtreeIds } from '../stores/editor';
 import type { ComponentKind } from '../schemas/project';
 import { AssemblyTree } from './AssemblyTree';
+import { ConfirmDialog } from './ConfirmDialog';
 
 export function Hierarchy() {
   const {
@@ -22,6 +23,7 @@ export function Hierarchy() {
     moveComponent,
   } = useEditor();
   const [kind, setKind] = useState<ComponentKind>('wing');
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const selection = project.components.find((item) => item.id === selectedId);
   const selectedTree = selectedId
     ? subtreeIds(project, selectedId)
@@ -101,11 +103,23 @@ export function Hierarchy() {
           disabled={!selection || locked}
           aria-label="Delete selected assembly"
           title="Delete selected component and its children (undo available)"
-          onClick={() => selectedId && removeComponent(selectedId)}
+          onClick={() => selectedId && setPendingDelete(selectedId)}
         >
           <Trash2 size={14} />
         </button>
       </div>
+      {pendingDelete && selection && (
+        <ConfirmDialog
+          title="Delete selected assembly?"
+          description={`“${selection.name}” and its ${selectedTree.size - 1} child component(s) will be removed from the aircraft. You can still undo this edit.`}
+          confirmLabel="Delete assembly"
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            removeComponent(pendingDelete);
+            setPendingDelete(null);
+          }}
+        />
+      )}
       <div className="add-component">
         <label htmlFor="component-kind">Add a component</label>
         <div className="inline-controls">

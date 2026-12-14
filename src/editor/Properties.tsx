@@ -109,14 +109,16 @@ export function Properties() {
 
                 <p className="subtle-note">
                   {component.style === 'flight-deck'
-                    ? 'Glazing follows the attached fuselage surface.'
-                    : component.style === 'open-recess'
-                      ? 'Surface-based representation of an open cockpit.'
-                      : component.style === 'open'
-                        ? 'Legacy shallow well and windscreen.'
-                        : component.style === 'bubble'
-                          ? 'Rounded canopy.'
-                          : 'Faceted windshield and enclosed cabin roof.'}
+                    ? 'Compact framed side panes and a slanted windshield follow the attached fuselage surface without roof wrap.'
+                    : component.style === 'flight-deck-roof'
+                      ? 'Compact framed glazing wraps onto the fuselage roof.'
+                      : component.style === 'open-recess'
+                        ? 'Body-colored coaming, short windscreen and dark surface recess for an open cockpit.'
+                        : component.style === 'open'
+                          ? 'Legacy shallow well and windscreen.'
+                          : component.style === 'bubble'
+                            ? 'Rounded canopy.'
+                            : 'Faceted windshield and enclosed cabin roof.'}
 
                   {component.outline &&
                     !surfaceCockpit &&
@@ -124,13 +126,13 @@ export function Properties() {
 
                   {component.outline &&
                     surfaceCockpit &&
-                    ' Custom outline points are preserved but inactive in this style.'}
+                    ' Custom surface outline points drive the attached pane footprint.'}
                 </p>
 
                 {surfaceCockpit && (
                   <p className="subtle-note">
-                    Length, width and fore/aft position control the cockpit's
-                    surface appearance.
+                    Length, width, point edits and fore/aft position control the
+                    cockpit's anchored surface appearance.
                   </p>
                 )}
 
@@ -143,7 +145,7 @@ export function Properties() {
               </>
             )}
 
-            {!surfaceCockpit && <OutlineEditor component={component} />}
+            <OutlineEditor component={component} />
 
             {dimensionControls(component)
               .filter(({ spec }) => !surfaceCockpit || spec.key !== 'height')
@@ -160,7 +162,7 @@ export function Properties() {
                 />
               ))}
 
-            {!surfaceCockpit && <PointProperties component={component} />}
+            <PointProperties component={component} />
 
             {component.kind === 'wing' && (
               <p className="subtle-note">
