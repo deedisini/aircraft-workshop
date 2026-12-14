@@ -7,6 +7,7 @@ import {
   isBody,
   type AircraftComponent,
   type OutlineNode,
+  isSurfaceCockpit,
 } from '../schemas/project';
 import { useEditor } from '../stores/editor';
 import {
@@ -58,7 +59,10 @@ export function OutlineEditor({
   return (
     <Dialog.Root key={component.locked ? 'locked' : 'editable'}>
       <Dialog.Trigger asChild>
-        <button className="edit-points" disabled={component.locked}>
+        <button
+          className="edit-points"
+          disabled={component.locked || isSurfaceCockpit(component)}
+        >
           <PenTool size={15} /> {triggerLabel ?? 'Edit points'}
         </button>
       </Dialog.Trigger>

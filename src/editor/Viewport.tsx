@@ -22,6 +22,7 @@ import {
 } from '../geometry/aircraft';
 import { useEditor } from '../stores/editor';
 import { PointTools } from './OutlineEditor';
+import { isSurfaceCockpit } from '../schemas/project';
 
 export function Viewport({
   view,
@@ -46,6 +47,7 @@ export function Viewport({
 }) {
   const gridId = useId().replace(/:/g, '');
   const selectedId = useEditor((state) => state.selectedId);
+  const select = useEditor((state) => state.select);
   const project = useEditor((state) => state.project);
   const gesture = useEditor((state) => state.gesture);
   const bounds = useMemo(
@@ -55,8 +57,10 @@ export function Viewport({
   );
   const component = project.components.find((item) => item.id === selectedId);
   const canEdit =
-    component && !component.locked && isVisible(component, project.components);
-  const select = useEditor((state) => state.select);
+    component !== undefined &&
+    !component.locked &&
+    !isSurfaceCockpit(component) &&
+    isVisible(component, project.components);
   const cameras = useCameras();
   const camera =
     cameras.session === cameraSession

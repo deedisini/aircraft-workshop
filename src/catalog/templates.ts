@@ -313,6 +313,7 @@ export const templates: AircraftTemplate[] = [
   },
   {
     id: 'airliner',
+    cockpitStyle: 'flight-deck',
     name: 'Single-aisle airliner',
     designation: 'AW-38',
     description:
@@ -510,6 +511,7 @@ export const templates: AircraftTemplate[] = [
   },
   {
     id: 'widebody',
+    cockpitStyle: 'flight-deck',
     name: 'Wide-body airliner',
     designation: 'AW-68',
     description:

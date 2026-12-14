@@ -10,4 +10,6 @@ test-results/
 !.env.example
 private/
 private-content-packs/
+.kilo/
 *.log
+references/

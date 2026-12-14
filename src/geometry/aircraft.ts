@@ -1,6 +1,8 @@
 import { sampleOutline } from './outline';
 import { openCockpitGeometry } from './cockpit';
-import { isBody } from '../schemas/project';
+import { isBody, isSurfaceCockpit } from '../schemas/project';
+
+import { fuselageSurfaceGeometry } from './surfaceDetails';
 import type {
   AircraftComponent,
   AircraftProject,
@@ -23,6 +25,7 @@ export interface Mesh {
   vertices: Vec3[];
   faces: number[][];
   faceColors?: Record<number, string>;
+  faceOwners?: Record<number, string>;
 }
 export interface Bounds {
   min: Vec3;
@@ -92,8 +95,33 @@ export function generateGeometry(project: AircraftProject): Mesh[] {
     const vertices: Vec3[] = [];
     const faces: number[][] = [];
     let faceColors: Mesh['faceColors'];
+    let faceOwners: Mesh['faceOwners'];
+
     const outline = sampleOutline(component);
-    if (component.kind === 'cockpit' && component.style === 'open') {
+
+    const surfaceChildren =
+      component.kind === 'fuselage'
+        ? project.components
+            .filter(isSurfaceCockpit)
+            .filter(
+              (child) =>
+                child.parentId === component.id &&
+                isVisible(child, project.components),
+            )
+        : [];
+
+    if (isSurfaceCockpit(component)) {
+      // Surface details are rendered through their parent.
+      // Their independent mesh remains empty.
+    } else if (component.kind === 'fuselage' && surfaceChildren.length > 0) {
+      const surface = fuselageSurfaceGeometry(component, surfaceChildren);
+
+      vertices.push(...surface.vertices);
+      faces.push(...surface.faces);
+
+      faceColors = surface.faceColors;
+      faceOwners = surface.faceOwners;
+    } else if (component.kind === 'cockpit' && component.style === 'open') {
       const open = openCockpitGeometry(outline);
       vertices.push(...open.vertices);
       faces.push(...open.faces);
@@ -166,6 +194,7 @@ export function generateGeometry(project: AircraftProject): Mesh[] {
       visible: isVisible(component, project.components),
       faces,
       ...(faceColors ? { faceColors } : {}),
+      ...(faceOwners ? { faceOwners } : {}),
       vertices: vertices.map(([x, y, z]): Vec3 => [
         x + position.x,
         y + position.y,
@@ -184,7 +213,7 @@ export function geometryBounds(meshes: Mesh[]): Bounds {
         min[axis] = Math.min(min[axis], vertex[axis]);
         max[axis] = Math.max(max[axis], vertex[axis]);
       }
-  if (!meshes.length)
+  if (!Number.isFinite(min[0]))
     return {
       min: [0, 0, 0],
       max: [0, 0, 0],
@@ -228,7 +257,7 @@ export function projectFaces(meshes: Mesh[], view: View) {
           return sum + x * next[1] - next[0] * y;
         }, 0);
         return {
-          id: mesh.id,
+          id: mesh.faceOwners?.[index] ?? mesh.id,
           key: `${mesh.id}-${index}`,
           color: mesh.faceColors?.[index] ?? mesh.color,
           points,

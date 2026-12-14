@@ -19,3 +19,17 @@ The requirements source is `aw-srs.md`. Application development starts at 0.1.0;
 - Maintain offline core functionality and local ownership. Do not upload projects, images, content packs, or personal documents without explicit permission.
 - Do not import private documents or assets into the repository without explicit authorization.
 - Keep aircraft output conceptual; engineering validation, functional weapon design, combat simulation, and real-world military optimization are outside the SRS scope.
+
+## Aircraft anatomy and visual accuracy
+
+Before implementing or modifying an aircraft component, consult `docs/AIRCRAFT_ANATOMY.md`, including its instructions for coding agents.
+
+- Study appropriate real-world civilian aircraft references before simplifying their appearance.
+- Identify the characteristic silhouette, individual visible features, surface boundaries and relationships between components.
+- Preserve procedural editability and compatibility with existing modelling tools.
+- Verify appearance across all relevant viewports.
+- Successful compilation and automated tests alone do not establish visual accuracy.
+- Report unavailable references, unverified visual behavior and implementation limitations explicitly.
+- Obtain authorization before major architectural changes.
+
+Prioritize the existing cockpit and geometry corrections before beginning the civilian engine-installation features planned for v0.2.

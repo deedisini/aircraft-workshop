@@ -1,6 +1,7 @@
 import {
   parameterSpecs,
   isBody,
+  isSurfaceCockpit,
   type AircraftComponent,
   type OutlineNode,
   type ParameterSpec,
@@ -152,7 +153,7 @@ function surfaceBinding(
 export function dimensionControls(c: AircraftComponent): Binding[] {
   const factors: Record<string, number> = {};
   const caps = c.outline && !isBody(c) ? ends(c) : null;
-  if (c.outline) {
+  if (c.outline && !isSurfaceCockpit(c)) {
     const points = sampleOutline(c);
     const maxY = Math.max(...points.map((p) => p[1]));
     const maxZ = Math.max(...points.map((p) => p[2]));

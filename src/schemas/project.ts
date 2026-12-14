@@ -150,7 +150,13 @@ export const parameterSpecs = {
 } satisfies Record<string, ParameterSpec[]>;
 
 export type ComponentKind = keyof typeof parameterSpecs;
-export const cockpitStyles = ['conventional', 'bubble', 'open'] as const;
+export const cockpitStyles = [
+  'conventional',
+  'bubble',
+  'open',
+  'flight-deck',
+  'open-recess',
+] as const;
 export type CockpitStyle = (typeof cockpitStyles)[number];
 const numberFor = (kind: ComponentKind, key: string) => {
   const spec = parameterSpecs[kind].find((item) => item.key === key);
@@ -309,10 +315,24 @@ export const projectSchema = z
 export type AircraftComponent = z.infer<typeof componentSchema>;
 export type AircraftProject = z.infer<typeof projectSchema>;
 export type Position = AircraftComponent['position'];
+
 export function isBody(
   c: AircraftComponent,
 ): c is Extract<AircraftComponent, { kind: 'fuselage' | 'cockpit' }> {
   return c.kind === 'fuselage' || c.kind === 'cockpit';
+}
+
+export type SurfaceCockpit = Extract<AircraftComponent, { kind: 'cockpit' }> & {
+  style: 'flight-deck' | 'open-recess';
+};
+
+export function isSurfaceCockpit(
+  component: AircraftComponent,
+): component is SurfaceCockpit {
+  return (
+    component.kind === 'cockpit' &&
+    (component.style === 'flight-deck' || component.style === 'open-recess')
+  );
 }
 
 export function parseProject(value: unknown): AircraftProject {
